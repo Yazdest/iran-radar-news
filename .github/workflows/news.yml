@@ -3,13 +3,15 @@ name: IRAN RADAR
 on:
   workflow_dispatch:
   schedule:
-    # Runs overlap on purpose: a run lasts ~14 minutes and a new one is queued every 10 minutes,
-    # so a pending run is always waiting and takes over the moment the previous one ends.
-    # (GitHub delays or drops scheduled triggers under load; with 4-minute runs every gap showed up as news delay.)
+    # Backup trigger only. The main loop is self-chaining: each run starts the next one
+    # in its last step (see "Chain next run"), so a dropped/delayed schedule no longer
+    # breaks the chain. A run lasts ~14 minutes; the concurrency group below keeps
+    # only one running and one pending run at any time.
     - cron: '*/10 * * * *'
 
 permissions:
   contents: read
+  actions: write
 
 concurrency:
   group: iran-radar-news
@@ -20,15 +22,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
           cache: pip
 
       - name: Restore publication and duplicate-detection state
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: state/seen.json
           key: radar-state-${{ github.run_id }}
@@ -55,7 +57,16 @@ jobs:
 
       - name: Save publication and duplicate-detection state
         if: always()
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5
         with:
           path: state/seen.json
           key: radar-state-${{ github.run_id }}
+
+      - name: Chain next run
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Short pause so a crashing run cannot create a tight loop.
+          sleep 20
+          gh workflow run news.yml -R "${{ github.repository }}" --ref "${{ github.ref_name }}"
