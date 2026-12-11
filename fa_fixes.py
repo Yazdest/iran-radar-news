@@ -81,6 +81,17 @@ LATIN_TO_FA = {
     "Tehran": "تهران", "Isfahan": "اصفهان", "Esfahan": "اصفهان", "Tabriz": "تبریز", "Shiraz": "شیراز",
     "Mashhad": "مشهد", "Hormuz": "هرمز", "Kharg": "خارک", "Qeshm": "قشم", "Bushehr": "بوشهر", "Jask": "جاسک",
     "Bandar Abbas": "بندرعباس", "Natanz": "نطنز", "Fordow": "فردو", "Chabahar": "چابهار",
+    # news outlets quoted by the English channel: Latin letters at the start of a line make Telegram lay the whole
+    # paragraph out left-to-right, so the name is always written in Persian script.
+    "CNN": "سی‌ان‌ان", "BBC": "بی‌بی‌سی", "Reuters": "رویترز", "AFP": "فرانس‌پرس", "AP": "آسوشیتدپرس",
+    "Associated Press": "آسوشیتدپرس", "Bloomberg": "بلومبرگ", "Axios": "اکسیوس", "Politico": "پولیتیکو",
+    "Fox News": "فاکس نیوز", "NBC News": "ان‌بی‌سی نیوز", "NBC": "ان‌بی‌سی", "CBS News": "سی‌بی‌اس نیوز",
+    "CBS": "سی‌بی‌اس", "ABC News": "ای‌بی‌سی نیوز", "Sky News": "اسکای نیوز", "Al Jazeera": "الجزیره",
+    "Al Arabiya": "العربیه", "New York Times": "نیویورک تایمز", "NYT": "نیویورک تایمز",
+    "Washington Post": "واشنگتن پست", "Wall Street Journal": "وال‌استریت ژورنال", "WSJ": "وال‌استریت ژورنال",
+    "Financial Times": "فایننشال تایمز", "Times of Israel": "تایمز اسرائیل", "Haaretz": "هاآرتص",
+    "Ynet": "وای‌نت", "Israel Hayom": "اسرائیل هیوم", "Newsweek": "نیوزویک", "The Guardian": "گاردین",
+    "Iran International": "ایران اینترنشنال", "Anadolu": "آنادولو", "Xinhua": "شینهوا", "TASS": "تاس",
 }
 _LATIN_RES = [(re.compile(rf"\b{re.escape(k)}\b", re.I), v) for k, v in sorted(LATIN_TO_FA.items(), key=lambda kv: -len(kv[0]))]
 
