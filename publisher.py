@@ -32,16 +32,27 @@ class AmbiguousSend(TelegramRejected):
 
 
 def _topic_tag(post: Post) -> str:
-    text = f"{post.title} {post.body}"
-    # Same rule as translator._finish (breaking, military activity, US/Israeli statements about Iran).
-    if post.kind == "breaking" or translator.is_urgent(text):
+    # Urgency is decided once, by the AI from the context (translator._parse); no keyword override here.
+    if post.kind == "breaking":
         return "#خبر_فوری"
-    # config.fa(): «ارزیابی» is not «ارز», «سریال» is not «ریال».
-    if re.search(config.fa(r"دلار|ارز|تورم|نفت|بورس|اقتصاد|بودجه|ریال|تومان"), text):
-        return "#اقتصاد"
-    if re.search(config.fa(r"مذاکر(?:ه|ات)|توافق|آتش.?بس|دیپلماسی|تحریم"), text):
-        return "#مذاکرات"
+    # The headline says what the story is about; a word mentioned in passing in the body must not decide the tag.
+    for tag, rx in _TOPIC_RULES:
+        if rx.search(post.title or ""):
+            return tag
+    # No clue in the headline: the body counts only when it mentions the topic at least twice.
+    for tag, rx in _TOPIC_RULES:
+        if len(rx.findall(post.body or "")) >= 2:
+            return tag
     return "#اخبار_روز"
+
+
+# Order matters: «مذاکره برای لغو تحریم» is negotiations; «تحریم نفت ایران» is sanctions, not economy.
+# config.fa(): «ارزیابی» is not «ارز», «سریال» is not «ریال».
+_TOPIC_RULES = (
+    ("#مذاکرات", re.compile(config.fa(r"مذاکر(?:ه|ات)|گفت.?و.?گوهای|توافق|آتش.?بس|دیپلماسی|میانجی(?:گری)?"))),
+    ("#تحریم", re.compile(config.fa(r"تحریم"))),
+    ("#اقتصاد", re.compile(config.fa(r"دلار|ارز|تورم|نفت|بورس|اقتصاد|بودجه|ریال|تومان"))),
+)
 
 
 _RLM = "\u200f"   # right-to-left mark: a strong RTL character, so a line that starts with Latin text is still laid out RTL
