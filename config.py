@@ -46,7 +46,10 @@ FRESH_START_MAX_AGE_MINUTES = int(_env("FRESH_START_MAX_AGE_MINUTES", "60"))
 DEDUP_WINDOW_HOURS = float(_env("DEDUP_WINDOW_HOURS", "8"))
 # Event-based duplicate rule (works across Persian/English paraphrases): same city + same kind of event
 # (explosion / air-defence / strike ...) within this many minutes = the same event. 0 disables the rule.
-EVENT_DEDUP_MINUTES = int(_env("EVENT_DEDUP_MINUTES", "60"))
+EVENT_DEDUP_MINUTES = int(_env("EVENT_DEDUP_MINUTES", "120"))
+# Concept-based duplicate rule (statements, diplomacy, economy, any language): same actors + same kind of news
+# within this many minutes = the same story. 0 disables the rule.
+CONCEPT_DEDUP_MINUTES = int(_env("CONCEPT_DEDUP_MINUTES", "180"))
 # After this many failed attempts (AI or Telegram) a story is dropped instead of retried forever.
 MAX_FAILS = max(1, int(_env("MAX_FAILS", "5")))
 # Alert the admin after this many consecutive polls in which a source returned nothing usable.
@@ -55,6 +58,16 @@ BOOTSTRAP = _env("BOOTSTRAP", "0") == "1"
 DRY_RUN = _env("DRY_RUN", "0") == "1"
 # Machine translation (Google/MyMemory) is used for NON-Persian stories when every AI engine failed.
 ALLOW_FALLBACK = _env("ALLOW_FALLBACK", "1") == "1"
+# When every AI engine failed and the story is PERSIAN, Google Translate cannot help directly (nothing to translate).
+# With this switch on, the text is translated Persian -> English -> Persian, which gives a re-worded Persian version,
+# so no story stays unpublished. "0" = old behaviour (urgent: short original text; others: retry later).
+ALLOW_PERSIAN_ROUNDTRIP = _env("ALLOW_PERSIAN_ROUNDTRIP", "1") == "1"
+
+# --- length limits (characters). They are SOFT: text is only ever shortened by dropping WHOLE sentences,
+# never in the middle of a sentence; a single sentence longer than the limit is kept complete.
+TITLE_MAX_CHARS = int(_env("TITLE_MAX_CHARS", "120"))
+BODY_MAX_CHARS = int(_env("BODY_MAX_CHARS", "450"))
+BODY_MAX_CHARS_HIGH = int(_env("BODY_MAX_CHARS_HIGH", "650"))   # high-impact stories
 STATE_FILE = _env("STATE_FILE", "state/seen.json")
 
 # --- trust / quality switches -------------------------------------------------------------------
@@ -77,9 +90,9 @@ CREDITED_SOURCES = {
     "eskannews_com": "اسکان نیوز",
 }
 # Source images are re-posted with the news, except for these channels (photos only; videos have their own rule).
-NO_PHOTO_SOURCES = {"iranintltv", "iranintl_tv", "entekhab_ir"}
+NO_PHOTO_SOURCES = {"entekhab_ir"}
 # Videos are never re-uploaded from these channels.
-NO_VIDEO_SOURCES = {"iranintltv", "iranintl_tv"}
+NO_VIDEO_SOURCES: set[str] = set()
 # Priority news = a screenshot/image of a statement or tweet by Trump / US officials / Iranian officials,
 # or an image-carrying report of Israeli media. "1" = the post must carry an image to get priority.
 PRIORITY_REQUIRES_PHOTO = _env("PRIORITY_REQUIRES_PHOTO", "1") == "1"
@@ -103,7 +116,6 @@ TELEGRAM_SOURCES = [
     {"channel": "entekhab_ir", "strip_lines": []},
     {"channel": "P_raetorio", "strip_lines": []},
     {"channel": "iran_jahan_darlahze", "strip_lines": []},
-    {"channel": "IranintlTV", "strip_lines": []},
     {"channel": "eskannews_com", "strip_lines": []},
     {"channel": "Minas_Tirith2024", "strip_lines": []},
     # English-language source: a post is eligible when it carries the Iran flag or names Iran/Tehran/IRGC.
@@ -194,6 +206,12 @@ PLACE_PATTERNS = [
         ("beirut", r"بیروت|beirut"), ("damascus", r"دمشق|damascus"), ("baghdad", r"بغداد|baghdad"),
         ("sanaa", r"صنعا|sanaa"), ("gaza", r"غزه|gaza"), ("rafah", r"رفح|rafah"),
         ("hormuz", r"هرمز|hormuz"), ("dubai", r"دبی|dubai"), ("doha", r"دوحه|doha"),
+        ("muscat", r"مسقط|\bعمان\b|muscat|\boman\b"), ("geneva", r"ژنو|geneva"), ("vienna", r"وین|vienna"),
+        ("riyadh", r"ریاض|riyadh"), ("istanbul", r"استانبول|istanbul"), ("cairo", r"قاهره|cairo"),
+        ("moscow", r"مسکو|moscow"), ("beijing", r"پکن|beijing"), ("islamabad", r"اسلام\s?آباد|islamabad"),
+        ("ankara", r"آنکارا|ankara"), ("abudhabi", r"ابوظبی|abu\s?dhabi"), ("manama", r"منامه|manama"),
+        ("london", r"لندن|london"), ("paris", r"پاریس|paris"), ("berlin", r"برلین|berlin"),
+        ("newyork", r"نیویورک|new\s?york"), ("washington", r"واشنگتن|washington"),
     ]
 ]
 
@@ -207,4 +225,81 @@ ACTION_PATTERNS = [
         ("drone", fa(r"پهپاد") + r"|\bdrones?\b"),
         ("fire", fa(r"آتش.?سوزی") + r"|\bfire\b"),
     ]
+]
+
+
+# ---- concept vocabulary for the duplicate detector --------------------------------------------------------------
+# Every concept has ONE canonical name for its Persian and English spellings, so a Persian rewrite and an English
+# source of the same story share the same concepts even when they share no word. kind: "entity" (who / which
+# country) or "topic" (what kind of news).
+def _concept(name: str, kind: str, fa_rx: str = "", en_rx: str = ""):
+    parts = []
+    if fa_rx:
+        parts.append(fa(fa_rx))
+    if en_rx:
+        parts.append(r"\b(?:" + en_rx + r")\b")
+    return (name, kind, re.compile("|".join(parts), re.I))
+
+
+CONCEPT_PATTERNS = [
+    # --- entities
+    _concept("iran", "entity", r"ایران|جمهوری\s*اسلامی|تهران", r"iran(?:ian)?s?|tehran"),
+    _concept("usa", "entity", r"آمریکا|امریکا|ایالات\s*متحده|واشنگتن|کاخ\s*سفید|پنتاگون|سنتکام",
+             r"u\.s|usa|united\s+states|americans?|america|washington|white\s+house|pentagon|centcom"),
+    _concept("israel", "entity", r"اسرائیل|صهیونیست|تل\s*آویو|موساد", r"israel(?:i|is)?|idf|mossad|tel\s*aviv"),
+    _concept("trump", "entity", r"ترامپ", r"trump"),
+    _concept("netanyahu", "entity", r"نتانیاهو", r"netanyahu"),
+    _concept("araghchi", "entity", r"عراقچی", r"araghchi"),
+    _concept("pezeshkian", "entity", r"پزشکیان", r"pezeshkian"),
+    _concept("khamenei", "entity", r"خامنه\s*ای|رهبر\s*انقلاب", r"khamenei"),
+    _concept("rubio", "entity", r"روبیو", r"rubio"),
+    _concept("hegseth", "entity", r"هگست", r"hegseth"),
+    _concept("vance", "entity", r"ونس", r"vance"),
+    _concept("witkoff", "entity", r"ویتکاف", r"witkoff"),
+    _concept("lebanon", "entity", r"لبنان", r"lebanon|lebanese"),
+    _concept("hezbollah", "entity", r"حزب\s*الله", r"hezbollah|hizbollah"),
+    _concept("houthi", "entity", r"حوثی", r"houthis?"),
+    _concept("iraq", "entity", r"عراق", r"iraq|iraqi"),
+    _concept("syria", "entity", r"سوریه", r"syria|syrian"),
+    _concept("yemen", "entity", r"یمن", r"yemen"),
+    _concept("gaza", "entity", r"غزه|حماس", r"gaza|hamas"),
+    _concept("saudi", "entity", r"عربستان|سعودی", r"saudi"),
+    _concept("uae", "entity", r"امارات", r"uae|emirates|emirati"),
+    _concept("qatar", "entity", r"قطر", r"qatar"),
+    _concept("russia", "entity", r"روسیه|پوتین", r"russia|russian|putin|kremlin"),
+    _concept("china", "entity", r"چین", r"china|chinese|beijing"),
+    _concept("europe", "entity", r"اروپا|اتحادیه\s*اروپا|اروپایی", r"europe|european|\beu\b"),
+    _concept("un", "entity", r"سازمان\s*ملل|شورای\s*امنیت", r"united\s+nations|security\s+council|\bun\b"),
+    _concept("iaea", "entity", r"آژانس(?:\s*بین\s*المللی\s*انرژی\s*اتمی)?|گروسی", r"iaea|grossi"),
+    _concept("irgc", "entity", r"سپاه", r"irgc|revolutionary\s+guards?"),
+    _concept("turkey", "entity", r"ترکیه", r"turkey|turkiye|turkish"),
+    _concept("pakistan", "entity", r"پاکستان", r"pakistan"),
+    # --- topics
+    _concept("attack", "topic", r"حمل(?:ه|ات)|هجوم|بمباران", r"attack\w*|strikes?|struck|bomb\w*|raids?"),
+    _concept("missile", "topic", r"موشک", r"missiles?"),
+    _concept("drone", "topic", r"پهپاد", r"drones?|uavs?"),
+    _concept("explosion", "topic", r"انفجار|منفجر", r"explosions?|blasts?|exploded"),
+    _concept("airdefense", "topic", r"پدافند|دفاع\s*هوایی|رهگیری|آژیر", r"air\s*defen[cs]e|intercept\w*|sirens?"),
+    _concept("ceasefire", "topic", r"آتش\s*بس", r"cease-?fire|truce"),
+    _concept("talks", "topic", r"مذاکر(?:ه|ات)|گفت\s*و\s*گو|دیپلماسی|دیپلماتیک", r"talks|negotiat\w*|diplomatic|diplomacy"),
+    _concept("sanctions", "topic", r"تحریم", r"sanctions?"),
+    _concept("nuclear", "topic", r"هسته\s*ای|غنی\s*سازی|اورانیوم", r"nuclear|enrichment|uranium"),
+    _concept("oil", "topic", r"نفت|اوپک|برنت", r"oil|crude|opec|brent"),
+    _concept("forex", "topic", r"دلار|نرخ\s*ارز|ارز|ریال|تومان|یورو", r"dollars?|rial|currency|euro"),
+    _concept("gold", "topic", r"طلا|سکه", r"gold"),
+    _concept("inflation", "topic", r"تورم", r"inflation"),
+    _concept("stocks", "topic", r"بورس|بازار\s*سهام|شاخص\s*کل", r"stock\s+market|stocks|equities"),
+    _concept("killed", "topic", r"کشته|جان\s*باخت|کشته\s*شدن", r"killed|dead|deaths?|fatalit\w*|casualt\w*"),
+    _concept("wounded", "topic", r"زخمی|مجروح", r"injur\w*|wounded"),
+    _concept("warn", "topic", r"هشدار|تهدید|ضرب\s*الاجل", r"warn\w*|threat\w*|ultimatum"),
+    _concept("shipping", "topic", r"نفتکش|کشتی|ناوگان|ناو|ناوشکن", r"tankers?|vessels?|ships?|navy|naval|fleet"),
+    _concept("assassination", "topic", r"ترور", r"assassinat\w*"),
+    _concept("call", "topic", r"تماس\s*تلفنی|گفت\s*و\s*گوی\s*تلفنی", r"phone\s+call|telephone|spoke\s+by\s+phone"),
+    _concept("meeting", "topic", r"دیدار|ملاقات|نشست|اجلاس", r"meeting|meets|met\s+with|summit"),
+    _concept("deal", "topic", r"توافق|قرارداد", r"agreement|deal|accord"),
+    _concept("arrest", "topic", r"بازداشت|دستگیر", r"arrest\w*|detain\w*"),
+    _concept("earthquake", "topic", r"زلزله|زمین\s*لرزه", r"earthquake|quake"),
+    # --- polarity topics: «accepted» and «rejected» are NEVER the same story
+    _concept("reject", "polarity", r"رد\s*کرد|رد\s*شد|رد\s*می|نپذیرفت|لغو", r"reject\w*|cancel\w*|refus\w*|withdr[ae]w\w*|declin\w*"),
+    _concept("accept", "polarity", r"پذیرفت|موافقت|از\s*سر\s*گرفت|ازسرگیری", r"accept\w*|agree[ds]?|approv\w*|resum\w*"),
 ]
