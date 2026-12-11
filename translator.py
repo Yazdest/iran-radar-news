@@ -62,8 +62,12 @@ DUPLICATES — the user message may list headlines already published in the last
 - Do not invent facts, explanations, motives, or consequences. If the text is genuinely too vague to say what happened, return {"kind":"skip"}.
 
 CLASSIFICATION — return exactly one JSON object:
-{"kind":"breaking"|"statement"|"assessment"|"news","impact":"high"|"normal","title":"...","body":"...","emoji":"..."}
-- breaking: every newly reported real-time or unusual military/operational activity, including air-defense or radar activation, air-defense engagement/interception, detection or approach of an unidentified/hostile aircraft or drone, fighter-jet scramble, missile/drone launch, military firing, attack, strike, explosion, or sudden escalation. Even if the cause or identity of the target is unknown, classify the reported live military activity as breaking; do not downgrade it to routine news.
+{"kind":"breaking"|"statement"|"assessment"|"news","impact":"high"|"normal","title":"...","body":"...","emoji":"...","urgent_check":{"fresh":true|false,"real_event":true|false,"high_impact":true|false}}
+- Judge urgency from the MEANING of the whole post, never from words such as war, attack, missile or drone. Answer three questions in "urgent_check":
+  fresh: did the thing reported happen just now or within the last few hours, or is it under way?
+  real_event: is it an actual event, action, decision or direct ultimatum? false for analysis, opinion, commentary, forecasts, "could/may" scenarios, media reviews, profiles, anniversaries, follow-ups and routine or repeated statements.
+  high_impact: does it immediately affect the safety of people in Iran, or war and peace in the region?
+- breaking: ONLY when all three answers are true. Live military reports (explosion, air-defense activation, missile or drone launch, strike) qualify even when the cause is unknown. Examples: «صدای انفجار در تبریز» = all true; «ترامپ: امشب حمله می‌کنیم» = all true; «ترامپ بار دیگر از ایران انتقاد کرد» = real_event false; «تحلیلگر: دولت جدید اسرائیل می‌تواند اجماع علیه ایران را تقویت کند» = real_event false (assessment); «سی‌ان‌ان درباره پیامدهای تغییر دولت اسرائیل نوشت» = real_event false (assessment).
 - statement: a consequential position or announcement by a named Iranian, US or Israeli official.
 - assessment: a clearly attributed assessment or report that has a meaningful implication for the defined scope.
 - news: other relevant developments.
@@ -161,26 +165,6 @@ _COMBAT_RE = re.compile(
     r"military\s+operations?)\b",
     re.I,
 )
-_OFFICIALS_RE = re.compile(
-    fa(r"ترامپ|ونس|روبیو|هگست|کاخ\s*سفید|نتانیاهو|کاتس|ساعر|ارتش\s*اسرائیل|پنتاگون") +
-    r"|\b(?:trump|vance|rubio|hegseth|white house|netanyahu|katz|idf|pentagon)\b", re.I)
-_US_ISRAEL_RE = re.compile(
-    fa(r"ترامپ|ونس|روبیو|هگست|کاخ\s*سفید|آمریکا|ایالات\s*متحده|نتانیاهو|کاتس|ساعر|ارتش\s*اسرائیل|اسرائیل|واشنگتن|تل.?آویو") +
-    r"|\b(?:trump|vance|rubio|hegseth|white house|washington|united states|u\.s\.|israel|israeli|netanyahu|katz|idf)\b", re.I)
-_IRAN_RE = re.compile(fa(r"ایران|تهران|جمهوری\s*اسلامی") + r"|\b(?:iran|tehran)\b", re.I)
-# Any statement verb (used for NAMED officials only, unless URGENT_ANY_STATEMENT=1).
-_STATEMENT_RE = re.compile(
-    fa(r"اظهار|اظهارات|گفت|اعلام|موضع|هشدار|تهدید|بیانیه|انتقاد|تأکید|تاکید|تصریح") +
-    r"|\b(?:said|says|stated|warned|announced|comments?|remarks?|criticized|statement)\b", re.I)
-# «ترامپ: ...» / "Trump: ..." is a quotation of a named official even without a verb.
-_QUOTE_RE = re.compile(
-    fa(r"ترامپ|ونس|روبیو|هگست|نتانیاهو|کاتس|ساعر", suffix=False) + r"\s*[:：]|\b(?:trump|vance|rubio|hegseth|netanyahu|katz)\s*[:：]", re.I)
-# Threat / warning / ultimatum: enough on its own when a generic US/Israel mention + Iran appear together.
-_THREAT_RE = re.compile(
-    fa(r"هشدار|تهدید|بیانیه|ضرب.?الاجل") +
-    r"|\b(?:warn\w*|threat\w*|ultimatum|vows?|demands?)\b", re.I)
-
-
 def is_urgent_military_development(text: str) -> bool:
     """True for combat developments and reported real-time military-system activity."""
     value = text or ""
@@ -188,18 +172,20 @@ def is_urgent_military_development(text: str) -> bool:
     return bool(activity or _COMBAT_RE.search(value))
 
 
-def is_urgent(text: str) -> bool:
-    """Single urgency rule shared by the rewriter and the publisher (#خبر_فوری)."""
-    value = text or ""
-    if is_urgent_military_development(value):
-        return True
-    if not _IRAN_RE.search(value):
-        return False
-    if config.URGENT_ANY_STATEMENT:      # old, very broad owner rule
-        return bool(_US_ISRAEL_RE.search(value) and _STATEMENT_RE.search(value))
-    # Default: a named US/Israeli official saying anything about Iran, or a US/Israel-related threat/warning.
-    return bool((_OFFICIALS_RE.search(value) and (_STATEMENT_RE.search(value) or _QUOTE_RE.search(value)))
-                or (_US_ISRAEL_RE.search(value) and _THREAT_RE.search(value)))
+# Used only when no AI judged the story: explicit live alerts in the HEADLINE, never analysis or retrospectives.
+_FLASH_ALERT_RE = re.compile(
+    fa(r"صدای\s*(?:چند(?:ین)?\s*)?انفجار|پدافند.{0,25}فعال\s*شد|فعال\s*شدن\s*پدافند|آژیر(?:\s*خطر)?.{0,25}به\s*صدا|"
+       r"شلیک\s*موشک|حمل(?:ه|ات)\s*(?:موشکی|هوایی|پهپادی)\s*به", suffix=False) +
+    r"|\b(?:explosions?\s+(?:heard|reported|in)|air\s*defen[cs]es?\s+activated|sirens?\s+sound\w*|"
+    r"missiles?\s+launched)\b", re.I)
+_NOT_LIVE_RE = re.compile(
+    fa(r"تحلیل|کارشناس|سالگرد|سالروز|احتمال|سناریو|ممکن|می.?تواند|گزارشی|بررسی|پارسال|سال\s*گذشته", suffix=False) +
+    r"|\b(?:analysis|opinion|anniversary|could|may|might|scenario|last\s+year)\b", re.I)
+
+
+def is_flash_alert(headline: str) -> bool:
+    value = headline or ""
+    return bool(_FLASH_ALERT_RE.search(value)) and not _NOT_LIVE_RE.search(value)
 
 
 _LINK_RE = re.compile(r"https?://\S+|\bt\.me/\S+|\bwww\.\S+|(?<![\w])@\w+", re.I)
@@ -295,10 +281,6 @@ def _finish(kind: str, title: str, body: str, impact: str = "normal", source: st
         title = _fit(title, config.TITLE_MAX_CHARS)
     body = drop_repeated_title(title, body)
     body = _fit(body, config.BODY_MAX_CHARS_HIGH if impact == "high" else config.BODY_MAX_CHARS)
-    # All military-development items and US/Israeli official statements about Iran
-    # receive the urgent-news treatment requested by the channel owner.
-    if is_urgent(f"{title} {body}"):
-        kind = "breaking"
     # Source-channel names are intentionally never part of the AI body.
     return Post(kind, title, body, impact, "", _clean_emoji(emoji))
 
@@ -518,6 +500,12 @@ def _parse(raw: str) -> Post | None:
         return None
     post = _finish(str(data.get("kind", "news")), str(data.get("title", "")), str(data.get("body", "")),
                    str(data.get("impact", "normal")), str(data.get("source", "")), str(data.get("emoji", "")))
+    check = data.get("urgent_check")
+    urgent = isinstance(check, dict) and all(check.get(k) is True for k in ("fresh", "real_event", "high_impact"))
+    if urgent and data.get("kind") != "assessment":
+        post.kind = "breaking"
+    elif post.kind == "breaking":
+        post.kind = "news"
     if not post.title or len(post.title) < 10 or (post.body and post.body.casefold() == post.title.casefold()):
         raise ValueError("Editorial quality gate: incomplete or repetitive headline/body")
     if looks_cut(post.title) or looks_cut(post.body):
@@ -762,7 +750,7 @@ def _fallback(item: Item) -> Post:
     title_src, body_src, hide = extract_short(item.text or item.title)
     if not title_src:
         raise TranslationUnavailable("nothing to translate")
-    kind = "breaking" if config.BREAKING_RE.search(f"{item.title} {item.text}") else "news"
+    kind = "breaking" if is_flash_alert(item.title) else "news"
     if hide:
         translated = _translate_with_fallback(body_src)
         post = _finish(kind, translated, "", source=item.source)
@@ -791,7 +779,7 @@ def _publish_original_if_models_fail(item: Item) -> Post:
         title_src = textutil.shorten(_clean_source_formatting(item.title or ""), 150)
     if not title_src:
         raise TranslationUnavailable("source item is empty")
-    kind = "breaking" if config.BREAKING_RE.search(f"{item.title} {item.text}") else "news"
+    kind = "breaking" if is_flash_alert(item.title) else "news"
     persian = _is_persian(f"{item.title} {item.text}")
     return Post(kind, title_src, body_src, "normal", "", "", not persian, hide_title=hide, degraded="original_short")
 
