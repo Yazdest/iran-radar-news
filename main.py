@@ -17,7 +17,8 @@ import config
 import publisher
 import sources
 import translator
-from textutil import actions, norm, numbers, places, tokens  # noqa: F401  (re-exported for callers/tests)
+from textutil import (actions, concepts, norm, numbers, numbers_core, places, shorten, stems,  # noqa: F401
+                      tokens)  # (re-exported for callers/tests)
 
 
 def is_breaking(item: sources.Item) -> bool:
@@ -47,7 +48,8 @@ class State:
         self.skips: list[dict] = []             # last stories NOT published and why (review the AI's decisions)
         self.run_skips: list[dict] = []         # same, this run only (job summary)
         self.last_ai_alert: float = 0.0        # when the admin was last told that the AI rewrite is failing
-        self._sigs: dict[str, tuple[frozenset, frozenset]] = {}
+        self.published: list[tuple[float, str]] = []   # (timestamp, "headline — start of text") of PUBLISHED posts only
+        self._sigs: dict[str, tuple] = {}
         if not self.fresh:
             try:
                 with open(path, encoding="utf-8") as fh:
@@ -58,6 +60,9 @@ class State:
                 self.chan_fail = data.get("chan_fail", {})
                 self.pending = data.get("pending", {})
                 self.skips = data.get("skips", [])
+                for entry in data.get("published", []):
+                    if isinstance(entry, (list, tuple)) and len(entry) == 2:
+                        self.published.append((float(entry[0]), str(entry[1])))
                 self.last_ai_alert = float(data.get("last_ai_alert", 0.0) or 0.0)
                 now = time.time()
                 for entry in data.get("titles", []):
@@ -80,75 +85,120 @@ class State:
         if clean:
             self.titles = (self.titles + [(time.time(), clean)])[-1200:]
 
+    def remember_published(self, post) -> None:
+        """Short description of a post that really went out: what the AI is shown as «already published»."""
+        text = post.title or ""
+        if post.body:
+            text = f"{text} — {shorten(post.body, 110)}"
+        text = re.sub(r"\s+", " ", text).strip()
+        if text:
+            self.published = (self.published + [(time.time(), text)])[-400:]
+
     def log_skip(self, item: sources.Item, reason: str) -> None:
         entry = {"ts": int(time.time()), "reason": reason, "source": item.source, "title": item.title[:200], "url": item.url}
         self.skips = (self.skips + [entry])[-300:]
         self.run_skips.append(entry)
 
     # ---------------------------------------------------------------- duplicates
-    def _signature(self, text: str) -> tuple[frozenset, frozenset]:
+    def _signature(self, text: str) -> tuple:
+        """Everything the duplicate rules need about a text, computed once: (places, actions, entities, topics,
+        polarity, word stems, figures)."""
         sig = self._sigs.get(text)
         if sig is None:
-            sig = (frozenset(places(text)), frozenset(actions(text)))
+            head = text[:700]
+            entities, topics, polarity = concepts(head)
+            sig = (frozenset(places(head)), frozenset(actions(head)), entities, topics, polarity,
+                   frozenset(stems(head)), frozenset(numbers_core(head)))
             if len(self._sigs) > 3000:
                 self._sigs.clear()
             self._sigs[text] = sig
         return sig
 
+    @staticmethod
+    def _conflict(a: tuple, b: tuple) -> bool:
+        """True when two texts that look alike are still different news: other place, other figures, or opposite
+        outcome (accepted vs rejected)."""
+        if a[0] and b[0] and not (a[0] & b[0]):
+            return True                                   # same wording, different place
+        if a[6] and b[6] and not (a[6] & b[6]):
+            return True                                   # different figures -> an update / another event
+        return a[4] != b[4]                               # «accepted» vs «rejected» / «resumed» vs «cancelled»
+
+    @staticmethod
+    def _adds_fact(a: tuple, b: tuple) -> bool:
+        """The new text brings something the old one lacks: another actor, or casualties / arrests."""
+        return bool(a[2] - b[2]) or bool((a[3] - b[3]) & {"killed", "wounded", "arrest"})
+
     def find_duplicate(self, text: str, extra=()) -> str | None:
-        """Return the earlier text this one repeats, or None.
-        Rule 1 (wording): similar wording inside the dedup window AND no conflicting place/number.
-        Rule 2 (event): the same city AND the same kind of event (explosion, air defence, strike...) within
-        EVENT_DEDUP_MINUTES. Rule 2 works across paraphrases and across Persian/English, where wording
-        overlap is low because the AI phrases every rewrite differently."""
-        a = tokens(text[:700])
+        """Return the earlier text this one repeats, or None. Three rules, all blocked by _conflict():
+        1. wording      similar words (after stemming) inside the dedup window;
+        2. concept      same actors + same kind of news (Persian/English alike) inside CONCEPT_DEDUP_MINUTES:
+                        catches statements, diplomacy and economy news, and stories re-told by another channel;
+        3. event        same city + same kind of military event inside EVENT_DEDUP_MINUTES."""
         now = time.time()
         cutoff = now - config.DEDUP_WINDOW_HOURS * 3600
         recent = [(ts, old) for ts, old in self.titles if ts >= cutoff] + [(now, old) for old in extra]
+        a = self._signature(text)
+        places_a, actions_a, ent_a, top_a, _pol_a, stems_a, nums_a = a
 
-        if len(a) >= 4:
-            norm_a = " ".join(sorted(a))
-            nums_a = places_a = None
+        # ---- 1. wording
+        if len(stems_a) >= 4:
+            norm_a = " ".join(sorted(stems_a))
             for _, old in recent:
-                b = tokens(old[:700])
-                if len(b) < 4:
+                b = self._signature(old)
+                stems_b = b[5]
+                if len(stems_b) < 4:
                     continue
-                common = len(a & b)
+                common = len(stems_a & stems_b)
                 if common < 3:
                     continue
-                overlap = common / len(a | b)
-                # Containment: a short headline whose words are (almost) all inside an older, longer text is the
-                # same story. Jaccard alone misses it because the longer text dilutes the score.
-                contained = common / min(len(a), len(b))
-                similar = (overlap >= 0.50 and common >= 4) or (contained >= 0.75 and common >= 5)
+                overlap = common / len(stems_a | stems_b)
+                contained = common / min(len(stems_a), len(stems_b))
+                anchored = bool(nums_a and b[6] and nums_a & b[6])      # they quote the same figure
+                similar = ((overlap >= 0.45 and common >= 4) or (contained >= 0.70 and common >= 4)
+                           or (anchored and contained >= 0.60 and common >= 3))
                 if not similar and overlap >= 0.80:
-                    similar = SequenceMatcher(None, norm_a, " ".join(sorted(b))).ratio() >= 0.92
-                if not similar:
+                    similar = SequenceMatcher(None, norm_a, " ".join(sorted(stems_b))).ratio() >= 0.92
+                if similar and not self._conflict(a, b):
+                    return old
+
+        # ---- 2. concept (works across languages: Persian rewrite vs English source)
+        if config.CONCEPT_DEDUP_MINUTES > 0 and top_a and (ent_a or places_a):
+            concept_cutoff = now - config.CONCEPT_DEDUP_MINUTES * 60
+            all_a = ent_a | top_a | places_a
+            for ts, old in reversed(recent):
+                if ts < concept_cutoff:
                     continue
-                if nums_a is None:
-                    nums_a, places_a = numbers(text), places(text)
-                nums_b, places_b = numbers(old), places(old)
-                if places_a and places_b and not (places_a & places_b):
-                    continue    # same wording, different place -> different event
-                if nums_a and nums_b and not (nums_a & nums_b):
-                    continue    # different figures -> an update / different event
+                b = self._signature(old)
+                core_topics = top_a & b[3]
+                core_who = (ent_a & b[2]) | (places_a & b[0])
+                if not core_topics or len(core_who) < 2 or len(core_who) + len(core_topics) < 3:
+                    continue
+                if self._adds_fact(a, b):
+                    continue                      # the new text brings a new actor / casualties -> new fact
+                all_b = b[2] | b[3] | b[0]
+                if len(all_a & all_b) / len(all_a | all_b) < 0.60:
+                    continue
+                if self._conflict(a, b):
+                    continue
                 return old
 
-        if config.EVENT_DEDUP_MINUTES > 0:
-            places_a, actions_a = self._signature(text)
-            if places_a and actions_a:
-                event_cutoff = now - config.EVENT_DEDUP_MINUTES * 60
-                nums_a = numbers(text)
-                for ts, old in reversed(recent):
-                    if ts < event_cutoff:
-                        continue
-                    places_b, actions_b = self._signature(old)
-                    if not (places_a & places_b and actions_a & actions_b):
-                        continue
-                    nums_b = numbers(old)
-                    if nums_a and nums_b and not (nums_a & nums_b):
-                        continue
-                    return old
+        # ---- 3. event: same city + same kind of military event
+        if config.EVENT_DEDUP_MINUTES > 0 and places_a and actions_a:
+            event_cutoff = now - config.EVENT_DEDUP_MINUTES * 60
+            for ts, old in reversed(recent):
+                if ts < event_cutoff:
+                    continue
+                b = self._signature(old)
+                if not (places_a & b[0] and actions_a & b[1]):
+                    continue
+                if self._adds_fact(a, b):
+                    continue
+                if nums_a and b[6] and not (nums_a & b[6]):
+                    continue
+                if a[4] != b[4]:
+                    continue
+                return old
         return None
 
     def is_duplicate(self, text: str, extra=()) -> bool:
@@ -164,7 +214,9 @@ class State:
         with open(tmp, "w", encoding="utf-8") as fh:
             json.dump({"seen": newest, "titles": titles, "fails": self.fails, "defer": defer,
                        "chan_fail": self.chan_fail, "pending": self.pending,
-                       "skips": self.skips[-300:], "last_ai_alert": self.last_ai_alert}, fh, ensure_ascii=False)
+                       "skips": self.skips[-300:], "last_ai_alert": self.last_ai_alert,
+                       "published": [[ts, text] for ts, text in self.published if now - ts < 24 * 3600][-400:]},
+                      fh, ensure_ascii=False)
         os.replace(tmp, self.path)
 
 
@@ -305,7 +357,9 @@ def cycle(state: State, deadline: float | None = None) -> bool:
 
     # The model sees what was already published so it can drop a repeat that wording/event rules missed.
     window_start = time.time() - config.DEDUP_WINDOW_HOURS * 3600
-    translator.RECENT_POSTS = [text for ts, text in state.titles if ts >= window_start][-60:]
+    # What the AI is shown as «already published»: the real posts only (the old list held every post twice: raw
+    # source headline + rewrite, so 20 lines covered ~10 stories).
+    translator.RECENT_POSTS = [text for ts, text in state.published if ts >= window_start][-60:]
 
     if not batch:
         print("CYCLE " + " ".join(f"{k}={v}" for k, v in sorted(stats.items())))
@@ -381,6 +435,7 @@ def cycle(state: State, deadline: float | None = None) -> bool:
                 state.mark(item.uid, item)
                 state.remember_title(item.title)
                 state.remember_title(event_text)
+                state.remember_published(post)
                 print(f"Published [{post.kind}{'/silent' if silent else ''}] "
                       f"internal_source={item.source}: {post.title}")
             state.save()
