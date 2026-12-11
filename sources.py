@@ -93,7 +93,7 @@ def scrub_promo(text: str, extra=()) -> str:
             continue
         sentences = [s for s in _SENTENCES.split(bare)
                      if not ((_CTA_STRONG.search(s) and (has_link or len(s) <= 160)) or (_CTA_WEAK.search(s) and has_link))]
-        bare = " ".join(sentences).strip()
+        bare = textutil.strip_teasers(" ".join(sentences))
         if bare:
             kept.append(bare)
     return "\n".join(kept).strip()
