@@ -43,17 +43,18 @@ Skip unrelated domestic administration, agriculture/livestock, routine official 
 REWRITE — do NOT copy the source wording or sentence structure. Produce an original, natural Persian news brief in IRAN RADAR's own neutral, polished newsroom voice. Reorganize the sentence, use fresh but ordinary Persian phrasing, and write a new headline. Do not imitate the source channel's signature style. Do not mention the source channel, its username, or phrases such as «این کانال نوشت» / «این رسانه گزارش داد». The source channel is internal metadata only.
 
 READING TIME — the reader should understand the main point in about 5–6 seconds:
-- title: one direct, complete headline, preferably 8–14 Persian words and at most 90 characters.
-- body: ONLY when the source supplies concrete facts that the headline does not already carry (who, how many, where, a quote or the substance of a statement, consequences). Then one or two short sentences, target 100–220 characters; up to 350 when the source itself is rich in important detail — carry those details over faithfully, they are the value of the post.
+- title: one direct, complete headline, preferably 8–16 Persian words and at most {TITLE_MAX} characters.
+- body: ONLY when the source supplies concrete facts that the headline does not already carry (who, how many, where, a quote or the substance of a statement, consequences). Then one to three short sentences, target 120–300 characters; up to {BODY_MAX_HIGH} when the source itself is rich in important detail — carry those details over faithfully, they are the value of the post.
+- Your post must be complete on its own: NEVER point to text elsewhere («جزئیات در ادامه», «جزئیات در 👇», «ادامه خبر», «بیشتر بخوانید»). If the source is ONLY a teaser that withholds the actual fact, return kind "skip".
 - When the source is a short flash or one-line report, put the whole fact in the headline and return an EMPTY body. NEVER pad a short item: no restating the headline in other words, no invented context, and no template filler such as «به گزارش منابع موجود», «بر اساس گزارش‌های دریافتی», «طبق اطلاعات اولیه», «جزئیات بیشتر متعاقباً اعلام می‌شود», «تاکنون جزئیات بیشتری منتشر نشده است». Example: source «Missile launched toward Strait of Hormuz» -> headline only, body empty.
 - no introduction, history lesson, long storytelling, repeated headline, filler, or decorative conclusion.
 - preserve the key actor, action, location, time and important numbers when present. Keep uncertainty and attribution that belong to the claim (e.g. «به گفته ارتش اسرائیل»); never turn an allegation into established fact.
-- CRITICAL: Preserve every named news organization, news agency, newspaper, broadcaster, and research/reporting institution explicitly mentioned in the original (Iranian or foreign), including the exact name and its attribution. Examples include Reuters, AP, AFP, Bloomberg, IRNA, ISNA, Tasnim, Al Jazeera and similar outlets. If the original says «رویترز به نقل از دو مقام آمریکایی گزارش داد»، the rewritten post must still identify Reuters and retain the attribution; do not generalize it to «رسانه‌ها گزارش دادند» or delete it for brevity. Keep these editorial/news-outlet names distinct from the Telegram source channel.
+- CRITICAL: Preserve every named news organization, news agency, newspaper, broadcaster, and research/reporting institution explicitly mentioned in the original (Iranian or foreign), including the exact name and its attribution. Examples include Reuters, AP, AFP, Bloomberg, IRNA, ISNA, Tasnim, Al Jazeera and similar outlets. If the original says «رویترز به نقل از دو مقام آمریکایی گزارش داد»، the rewritten post must still identify Reuters and retain the attribution; do not generalize it to «رسانه‌ها گزارش دادند» or delete it for brevity. Keep these editorial/news-outlet names distinct from the Telegram source channel. Write every outlet name in PERSIAN SCRIPT, never in Latin letters (CNN = سی‌ان‌ان, BBC = بی‌بی‌سی, Reuters = رویترز, AP = آسوشیتدپرس, AFP = فرانس‌پرس, Axios = اکسیوس, Fox News = فاکس نیوز, Bloomberg = بلومبرگ, NBC = ان‌بی‌سی, CBS = سی‌بی‌اس, ABC News = ای‌بی‌سی نیوز, Sky News = اسکای نیوز, Al Jazeera = الجزیره, New York Times = نیویورک تایمز, Washington Post = واشنگتن پست, Wall Street Journal = وال‌استریت ژورنال, Times of Israel = تایمز اسرائیل, Haaretz = هاآرتص, Financial Times = فایننشال تایمز). Latin letters at the start of a line break the right-to-left layout in Telegram, so no title or body line may begin with Latin letters or digits (weapon designations such as F-16 or S-400 may appear inside a sentence, never as its first word).
 - The source-channel names of WFWitness, Entekhab and Eskan News are appended by the publisher. Never write any Telegram source channel (those or others) into the title or body.
 - Short flash alerts (for example «صدای انفجار در تبریز» or «Explosion in Isfahan») are VALID breaking news: publish them as a brief factual headline with an EMPTY body. Never skip a live military report only because it is short.
 - If the source shows a statement, tweet or post by Trump, a US official, an Iranian official or an Israeli outlet, keep the speaker's name and the real substance of what was said (a short faithful paraphrase or the key claim), not a vague summary.
 
-VERBS — use real Persian verbs only; never build a verb from another verb's stem. Something that catches fire or burns by itself: «آتش گرفت / آتش گرفتند / سوخت / سوختند» (NEVER «سوزید / سوزیدند»); someone burns it: «به آتش کشید / سوزاند». Explosion: «منفجر شد» (never «منفجرید», never «انفجار کرد»); sank: «غرق شد» (never «غرقید»); destroyed: «نابود شد» (never «نابودید»). Passive attack: «مورد حمله قرار گرفت» (never «حمله کرده شد»). Spelling: رئیس، مسئول، دریایی، هوایی، غیرقانونی.
+COMPLETE SENTENCES — every headline and every sentence must be grammatical, complete and make sense on its own. If something does not fit the length target, DROP the least important detail or sentence; never cut a sentence in the middle, never end the headline or body with «…» or «...», a comma, a colon, or a conjunction/preposition such as «و», «که», «را», «از», «به», «در», «با», «برای». A headline must not be a mere fragment of the body's first sentence.\n\nVERBS — use real Persian verbs only; never build a verb from another verb's stem. Something that catches fire or burns by itself: «آتش گرفت / آتش گرفتند / سوخت / سوختند» (NEVER «سوزید / سوزیدند»); someone burns it: «به آتش کشید / سوزاند». Explosion: «منفجر شد» (never «منفجرید», never «انفجار کرد»); sank: «غرق شد» (never «غرقید»); destroyed: «نابود شد» (never «نابودید»). Passive attack: «مورد حمله قرار گرفت» (never «حمله کرده شد»). Spelling: رئیس، مسئول، دریایی، هوایی، غیرقانونی.
 
 ONE STORY ONLY — headline and body must describe the SAME single event and come only from the source post. If the source bundles several unrelated news items, write only the first/most important one; never merge two items into one post.
 
@@ -76,18 +77,20 @@ NAMES — use exactly these standard Persian spellings: تنگه هرمز، جز
 
 STYLE: idiomatic, concise, formal Persian; correct نیم‌فاصله, Persian digits and punctuation. Write Iranian place names in their standard Persian spelling and never add vowel diacritics (e.g. Jask is «جاسک», never «جَسک»). Do not copy decorative source emojis, emoji bullets, diamonds, arrows, newspaper icons or repeated emoji markers. If the input is already Persian, rewrite it fully under these rules rather than merely correcting spelling. Remove ads, subscription prompts, signatures, channel IDs, hashtags and promotional footers. If nothing newsworthy remains, return {"kind":"skip"}."""
 
+SYSTEM = SYSTEM.replace("{TITLE_MAX}", str(config.TITLE_MAX_CHARS)).replace("{BODY_MAX_HIGH}", str(config.BODY_MAX_CHARS_HIGH))
+
 
 class TranslationUnavailable(Exception):
     """No AI engine could process the item (it will be retried, not published badly)."""
 
 
 def _fit(text: str, cap: int) -> str:
-    """Never cut a sentence or a word. Keep the full text if no safe boundary exists."""
+    """Never cut a sentence, a word or a number. Over the cap, whole trailing sentences are dropped; when no
+    real sentence boundary exists, the full text is kept."""
     text = (text or "").strip()
     if len(text) <= cap:
         return text
-    ends = [text.rfind(ch, 0, cap + 1) for ch in ".!؟?؛"]
-    cut = max(ends)
+    cut = textutil.last_sentence_end(text, cap)
     if cut >= int(cap * 0.55):
         return text[:cut + 1].rstrip()
     return text
@@ -115,6 +118,7 @@ def _clean_source_formatting(value: str) -> str:
         if textutil.is_ad_line(line):
             continue
         line = _EMOJI_PREFIX_RE.sub("", line).strip()
+        line = textutil.strip_teasers(line)
         if line.startswith("#"):
             continue
         line = re.sub(r"\s+[👇👆⬇⬇️🆔📢📣]+\s*$", "", line).strip()
@@ -273,7 +277,9 @@ def drop_repeated_title(title: str, body: str) -> str:
         head = title.strip().rstrip(".،:؛!؟? ")
         rest = stripped[len(head):]
         # only when the headline ends exactly at a word boundary of the body (never mid-word)
-        if stripped.startswith(head) and (not rest or not re.match(r"[\w\u200c]", rest[0])):
+        # Cut the headline out of the body ONLY when it is a complete first sentence. If the body continues the same
+        # sentence («ترامپ گفت ایران ...» / «... باید مذاکره کند») the remainder would be a meaningless fragment.
+        if stripped.startswith(head) and (not rest.strip() or re.match(r"\s*[.!؟?؛:\n]", rest)):
             return rest.lstrip(" .،:؛!؟?\n-–—")
     return body
 
@@ -285,10 +291,10 @@ def _finish(kind: str, title: str, body: str, impact: str = "normal", source: st
     body = fix_persian_names(_strip_links(body or "", True))
     title = _clean_source_formatting(_fa_digits(_TRAILING_ELLIPSIS_RE.sub("", title))).strip().rstrip(".")
     body = strip_filler(_clean_source_formatting(_fa_digits(_TRAILING_ELLIPSIS_RE.sub("", body))))
-    if len(title) > 90:
-        title = _fit(title, 90)
+    if len(title) > config.TITLE_MAX_CHARS:
+        title = _fit(title, config.TITLE_MAX_CHARS)
     body = drop_repeated_title(title, body)
-    body = _fit(body, 350 if impact == "high" else 260)
+    body = _fit(body, config.BODY_MAX_CHARS_HIGH if impact == "high" else config.BODY_MAX_CHARS)
     # All military-development items and US/Israeli official statements about Iran
     # receive the urgent-news treatment requested by the channel owner.
     if is_urgent(f"{title} {body}"):
@@ -374,11 +380,11 @@ RECENT_POSTS: list[str] = []           # set by main.cycle(): headlines publishe
 def _recent_block() -> str:
     seen, lines = set(), []
     for text in reversed(RECENT_POSTS):
-        clean = re.sub(r"\s+", " ", text or "").strip()[:150]
+        clean = re.sub(r"\s+", " ", text or "").strip()[:170]
         if clean and clean not in seen:
             seen.add(clean)
             lines.append(f"- {clean}")
-        if len(lines) >= 20:
+        if len(lines) >= 30:
             break
     if not lines:
         return ""
@@ -483,11 +489,30 @@ def _request_chat(url: str, key: str, model: str, item: Item, provider: str, unt
     raise RuntimeError(f"{provider}/{model} failed: {config.redact(last_error)}")
 
 
+_DANGLING_END_RE = re.compile(r"(?:^|[\s\u200c])(?:و|یا|که|را|از|به|در|با|برای|تا|بر|بین|درباره|علیه|اما|ولی|اگر|چون|زیرا)\s*$")
+
+
+def looks_cut(text: str) -> bool:
+    """True when a text ends the way a truncated sentence does: comma/colon/dash, a conjunction or preposition,
+    or an unclosed quotation mark or bracket."""
+    value = (text or "").strip()
+    if not value:
+        return False
+    if value.endswith(("…", "...", "،", ",", ":", "؛", ";", "-", "–", "—", "(", "«")):
+        return True
+    if _DANGLING_END_RE.search(value):
+        return True
+    return value.count("«") > value.count("»") or value.count("(") > value.count(")")
+
+
 def _parse(raw: str) -> Post | None:
     match = re.search(r"\{.*\}", raw, re.S)
     if not match:
         raise ValueError("AI response did not contain JSON")
     data = json.loads(match.group(0))
+    raw_title, raw_body = str(data.get("title") or "").strip(), str(data.get("body") or "").strip()
+    if raw_title.endswith(("…", "...")) or raw_body.endswith(("…", "...")):
+        raise ValueError("Editorial quality gate: the model cut its own text («…»)")
     if data.get("kind") == "skip":
         print(f"INFO AI_SKIP: model skipped the item ({data.get('reason') or 'not newsworthy'})", file=sys.stderr)
         return None
@@ -495,6 +520,8 @@ def _parse(raw: str) -> Post | None:
                    str(data.get("impact", "normal")), str(data.get("source", "")), str(data.get("emoji", "")))
     if not post.title or len(post.title) < 10 or (post.body and post.body.casefold() == post.title.casefold()):
         raise ValueError("Editorial quality gate: incomplete or repetitive headline/body")
+    if looks_cut(post.title) or looks_cut(post.body):
+        raise ValueError("Editorial quality gate: text looks cut off mid-sentence")
     if post.title.casefold().startswith(("در واقع", "به نظر می رسد", "به نظر می‌رسد", "همچنان نیاز دارد")):
         raise ValueError("Editorial quality gate: vague headline")
     return post
@@ -608,11 +635,72 @@ def _mymemory(text: str) -> str:
     return " ".join(chunks)
 
 
+def _google_to(text: str, sl: str, tl: str) -> str:
+    """Google's public translate endpoint for an explicit language pair (chunked, never silently cut)."""
+    parts = []
+    for chunk in _split_for_translation(text):
+        r = requests.get("https://translate.googleapis.com/translate_a/single", timeout=30,
+                         params={"client": "gtx", "sl": sl, "tl": tl, "dt": "t", "q": chunk})
+        r.raise_for_status()
+        data = r.json()
+        translated = "".join(part[0] for part in data[0] if part and part[0]).strip()
+        if not translated:
+            raise ValueError("Google Translate returned empty text")
+        parts.append(translated)
+    return "\n\n".join(parts)
+
+
+def _mymemory_to(text: str, sl: str, tl: str) -> str:
+    """MyMemory for an explicit language pair (small chunks: its free limit is ~500 characters)."""
+    parts, remaining = [], text.strip()
+    while remaining:
+        if len(remaining) <= 450:
+            chunk, remaining = remaining, ""
+        else:
+            cut = remaining.rfind(" ", 0, 450)
+            if cut < 200:
+                cut = 450
+            chunk, remaining = remaining[:cut], remaining[cut:].lstrip()
+        r = requests.get("https://api.mymemory.translated.net/get", timeout=20,
+                         params={"q": chunk, "langpair": f"{sl}|{tl}"})
+        r.raise_for_status()
+        translated = ((r.json().get("responseData") or {}).get("translatedText") or "").strip()
+        if not translated:
+            raise ValueError("MyMemory returned empty text")
+        parts.append(translated)
+    return " ".join(parts)
+
+
+def _roundtrip_translate(text: str) -> str:
+    """Persian -> English -> Persian. Gives a re-worded Persian text when no AI engine is available.
+    Each provider does BOTH steps itself; if one fails the next provider is tried."""
+    text = (text or "").strip()
+    if not text:
+        return text
+    errors = []
+    for name, engine in (("Google Translate", _google_to), ("MyMemory", _mymemory_to)):
+        try:
+            english = engine(text, "fa", "en")
+            if _is_persian(english):
+                raise ValueError("Persian->English step returned Persian")
+            persian = engine(english, "en", "fa")
+            if not _is_persian(persian):
+                raise ValueError("English->Persian step returned non-Persian text")
+            print(f"INFO Persian round-trip translation succeeded with {name}", file=sys.stderr)
+            return persian
+        except Exception as exc:
+            errors.append(f"{name}: {exc}")
+            print(f"WARN {name} Persian round-trip failed ({exc}); trying next translator", file=sys.stderr)
+    raise TranslationUnavailable("Persian round-trip failed: " + "; ".join(errors))
+
+
 def _translate_with_fallback(text: str) -> str:
     """Try independent fallback providers in order; fail closed if neither works."""
     text = (text or "").strip()
-    if not text or _is_persian(text):
+    if not text:
         return text
+    if _is_persian(text):
+        return _roundtrip_translate(text) if config.ALLOW_PERSIAN_ROUNDTRIP else text
     errors = []
     for name, engine in (("Google Translate", _google), ("MyMemory", _mymemory)):
         try:
@@ -656,7 +744,7 @@ def extract_short(text: str) -> tuple[str, str, bool]:
         return "", "", False
     first = sentences[0]
     if len(first) > 150:
-        return textutil.shorten(first, 150), textutil.shorten(first, 400), True
+        return textutil.shorten(first, 150), textutil.shorten(first, 500), True
     body, used = "", 0
     for sentence in sentences[1:]:
         if used >= 2 or len(body) + len(sentence) > 240:
@@ -676,13 +764,22 @@ def _fallback(item: Item) -> Post:
         raise TranslationUnavailable("nothing to translate")
     kind = "breaking" if config.BREAKING_RE.search(f"{item.title} {item.text}") else "news"
     if hide:
-        post = _finish(kind, _translate_with_fallback(body_src), "", source=item.source)
-        full = post.title
+        translated = _translate_with_fallback(body_src)
+        post = _finish(kind, translated, "", source=item.source)
+        # _finish would trim a long headline to its first sentence; this text is shown as the BODY, so keep it whole.
+        full = _clean_source_formatting(_fa_digits(fix_persian_names(_strip_links(translated, False)))).strip()
         post.title, post.body, post.hide_title = textutil.shorten(full, 150), full, True
-        return post
-    title = _translate_with_fallback(title_src)
-    body = _translate_with_fallback(body_src) if body_src else ""
-    return _finish(kind, title, body, source=item.source)
+    else:
+        title = _translate_with_fallback(title_src)
+        body = _translate_with_fallback(body_src) if body_src else ""
+        post = _finish(kind, title, body, source=item.source)
+    if _is_persian(_item_text(item)):
+        # A double machine translation must not invent figures: numbers have to exist in the source.
+        source = _item_text(item)
+        unknown = textutil.numbers_loose(f"{post.title} {post.body}") - textutil.numbers_loose(source)
+        if unknown and not _NUMBER_WORDS_RE.search(source):
+            raise TranslationUnavailable("round-trip changed numbers: " + ",".join(sorted(unknown)[:5]))
+    return post
 
 
 def _publish_original_if_models_fail(item: Item) -> Post:
@@ -769,7 +866,8 @@ def make_post(item: Item) -> Post | None:
             errors.append(f"{name}: {exc}")
             print(f"WARN {name} rewrite failed ({exc}); trying next engine", file=sys.stderr)
 
-    if config.ALLOW_FALLBACK and not _is_persian(_item_text(item)) and not _budget_exhausted(until):
+    if (config.ALLOW_FALLBACK and (config.ALLOW_PERSIAN_ROUNDTRIP or not _is_persian(_item_text(item)))
+            and not _budget_exhausted(until)):
         try:
             post = _fallback(item)
             post.degraded = "machine_translation"
