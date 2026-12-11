@@ -71,10 +71,6 @@ BODY_MAX_CHARS_HIGH = int(_env("BODY_MAX_CHARS_HIGH", "650"))   # high-impact st
 STATE_FILE = _env("STATE_FILE", "state/seen.json")
 
 # --- trust / quality switches -------------------------------------------------------------------
-# Owner rule: statements by US/Israeli officials about Iran are urgent. "1" = the old, very broad rule
-# (any US/Israel + Iran + "said/announced" text). "0" (default) = named officials (Trump, Rubio, Netanyahu...)
-# with any statement verb, and generic US/Israel mentions only when the text is a threat/warning.
-URGENT_ANY_STATEMENT = _env("URGENT_ANY_STATEMENT", "0") == "1"
 # Non-urgent posts are sent without a phone notification; only breaking / high-impact posts make noise.
 SILENT_NON_URGENT = _env("SILENT_NON_URGENT", "1") == "1"
 # What to do when Telegram may or may not have received a message (read timeout, process killed mid-send):
