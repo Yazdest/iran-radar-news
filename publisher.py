@@ -11,6 +11,7 @@ from urllib.parse import urlencode
 import requests
 
 import config
+import textutil
 from sources import UA, Item, Media
 import translator
 from translator import Post
@@ -43,21 +44,31 @@ def _topic_tag(post: Post) -> str:
     return "#اخبار_روز"
 
 
+_RLM = "\u200f"   # right-to-left mark: a strong RTL character, so a line that starts with Latin text is still laid out RTL
+
+
+def _rtl_lines(text: str) -> str:
+    """Prefix every line with RLM. Telegram picks each paragraph's direction from its first strong character, so
+    «CNN: ...» or «F-35 ...» at the start of a line would otherwise be left-aligned."""
+    return "\n".join((_RLM + line) if line.strip() else line for line in (text or "").split("\n"))
+
+
 def build_html(post: Post, item: Item, body_limit: int | None = None) -> str:
     e = html.escape
     tag = _topic_tag(post)
     head = f"🚨 <b>{tag}</b>" if tag == "#خبر_فوری" else f"📰 <b>{tag}</b>"
     # Last gate before publishing: spelling of names/terms (wfwitness translations in particular).
     title = translator.fix_persian_names(post.title or "")
-    parts = [f"{head}\n\n<b>{e(title)}</b>" if title and not post.hide_title else head]
+    parts = [f"{head}\n\n<b>{e(_rtl_lines(title))}</b>" if title and not post.hide_title else head]
     if post.translation_unavailable:
         parts.append("⚠️ ترجمه در دسترس نیست؛ متن اصلی منتشر شده است.")
 
     clean_body = translator.fix_persian_names(translator._clean_source_formatting(post.body))
     if body_limit is not None and len(clean_body) > body_limit:
-        clean_body = (clean_body[:body_limit].rstrip() + "…") if body_limit > 0 else ""   # plain text, never half a tag
+        # whole sentences only (textutil.shorten never cuts a word, a number or a sentence in half)
+        clean_body = textutil.shorten(clean_body, body_limit) if body_limit > 0 else ""
     if clean_body:
-        parts.append(e(clean_body))
+        parts.append(e(_rtl_lines(clean_body)))
 
     # Only the channels in config.CREDITED_SOURCES (wfwitness, Entekhab, Eskan News) are named, on a line of their
     # own under the news. Every other Telegram channel stays anonymous.
@@ -147,7 +158,7 @@ def _share_keyboard(message_id: int, title: str) -> str | None:
         return None
     username = channel[1:]
     post_url = f"https://t.me/{username}/{message_id}"
-    share_url = "https://t.me/share/url?" + urlencode({"url": post_url, "text": title[:180]})
+    share_url = "https://t.me/share/url?" + urlencode({"url": post_url, "text": textutil.shorten(title, 180)})
     return json.dumps({"inline_keyboard": [[
         {"text": "↗️ اشتراک‌گذاری", "url": share_url},
     ]]}, ensure_ascii=False)
